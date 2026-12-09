@@ -1,0 +1,76 @@
+# ==============================================================================
+# 阶段 0：WebGIS 基础设施底座（PostGIS + GeoServer + 按需 ETL 工具容器）
+# 说明：配合同级目录的 .env 文件使用，切勿将真实密码写入本文件。
+# ==============================================================================
+
+services:
+  # ----------------------------------------------------------------------------
+  # 1. 空间数据库服务（PostGIS）
+  # ----------------------------------------------------------------------------
+  postgis:
+    image: postgis/postgis:18-3.6         # 显式锁定 PostgreSQL 18 + PostGIS 3.6 镜像
+    container_name: gis-postgis           # 固定容器名，方便 docker exec 等命令引用
+    restart: unless-stopped               # 除非手动停止，否则宿主机重启后自动拉起
+    environment:                          # 从同目录 .env 读取数据库初始化凭据
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "5432:5432"                       # 映射 5432 端口，供 Windows QGIS 或宿主机调试连接
+    volumes:
+      - pg_data:/var/lib/postgresql/data  # 使用命名卷持久化数据库文件，删容器不丢数据
+    healthcheck:                          # 健康检查：确保数据库真正就绪后再启动依赖服务
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ----------------------------------------------------------------------------
+  # 2. OGC 地图服务（GeoServer）
+  # ----------------------------------------------------------------------------
+  geoserver:
+    image: docker.osgeo.org/geoserver:2.26.2  # 显式锁定 GeoServer 稳定版本
+    container_name: gis-geoserver
+    restart: unless-stopped
+    depends_on:                           # 等待 postgis 健康检查通过后再启动 GeoServer
+      postgis:
+        condition: service_healthy
+    environment:
+      # 限制 JVM 堆内存（512M 起步，上限 2G），防止小内存测试机被吃满导致 OOM
+      EXTRA_JAVA_OPTS: "-Xms512m -Xmx2g"
+      GEOSERVER_ADMIN_USER: ${GEOSERVER_ADMIN_USER}
+      GEOSERVER_ADMIN_PASSWORD: ${GEOSERVER_ADMIN_PASSWORD}
+    ports:
+      - "8080:8080"                       # 宿主机 8080 -> 容器 8080，避开 CasaOS 的 80 端口
+    volumes:
+      - geoserver_data:/opt/geoserver_data  # 持久化工作区、图层发布与 SLD 样式配置
+      # 只读挂载宿主机中文字体，解决 GeoServer 出图中文标注变方块（□□□）的问题
+      - /usr/share/fonts/opentype/noto:/usr/share/fonts/noto:ro
+
+  # ----------------------------------------------------------------------------
+  # 3. 按需数据清洗与入库工具容器（GDAL / osmium / psql / jq）
+  # ----------------------------------------------------------------------------
+  tools:
+    build:
+      context: ./tools                    # 基于 ./tools/Dockerfile 本地构建
+      dockerfile: Dockerfile
+    profiles: ["tools"]                   # 关键：默认 docker compose up 不会启动它，不占内存
+    depends_on:
+      postgis:
+        condition: service_healthy
+    environment:                          # 预设 libpq 环境变量，容器内直接敲 psql 即可连库
+      PGHOST: postgis                     # 容器内网通过服务名 postgis 通信（不能写 127.0.0.1）
+      PGPORT: 5432
+      PGDATABASE: ${POSTGRES_DB}
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ./data:/data                      # 绑定挂载：宿主机 ./data 与容器 /data 双向实时同步
+    working_dir: /data                    # 进入容器后的默认工作目录设为 /data
+
+# ------------------------------------------------------------------------------
+# 持久化命名卷声明（由 Docker 统一管理存储路径）
+# ------------------------------------------------------------------------------
+volumes:
+  pg_data:
+  geoserver_data:

@@ -1,0 +1,79 @@
+# ========================
+# 1. 环境变量与敏感凭据
+# ========================
+.env
+.env.*
+!.env.example
+
+# ========================
+# 2. 编辑器与操作系统杂物
+# ========================
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+*~
+
+# ========================
+# 3. 日志与本地临时/备份目录
+# ========================
+logs/
+*.log
+backups/
+*.sql.gz
+
+# ========================
+# 4. GIS 原始/中间/大体积数据
+# ========================
+# 默认先忽略 data/ 下的大文件，只保留明确的样例文件（按需放开）
+data/*
+!data/.gitkeep
+!data/sample/
+*.osm.pbf
+*.tif
+*.tiff
+*.shp
+*.shx
+*.dbf
+*.prj
+*.cpg
+*.geojson
+*.gpkg
+*.3dtiles
+*.zip
+*.tar
+*.tar.gz
+*.7z
+
+# ========================
+# 5. Python 后端（backend/）
+# ========================
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+.ruff_cache/
+
+# ========================
+# 6. 前端（frontend/）
+# ========================
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+node_modules/
+dist/
+
+#========================
+#7.规则和计划
+#========================
+AGENTS.md
+planfro/
