@@ -1,0 +1,5 @@
+# 显式锁定版本号，保证本地、Ubuntu1 测试机与未来云服务器构建结果完全一致
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+# psycopg3 的 binary 扩展内置 libpq，无需在 slim 镜像中安装 gcc 编译；pool 用于连接池复用
+psycopg[binary,pool]==3.2.6

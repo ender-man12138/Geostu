@@ -1,5 +1,5 @@
 # ==============================================================================
-# 阶段 0：WebGIS 基础设施底座（PostGIS + GeoServer + 按需 ETL 工具容器）
+# 阶段 1：WebGIS 全栈编排（PostGIS + GeoServer + FastAPI + 按需 ETL 工具容器）
 # 说明：配合同级目录的 .env 文件使用，切勿将真实密码写入本文件。
 # ==============================================================================
 
@@ -48,7 +48,29 @@ services:
       - /usr/share/fonts/opentype/noto:/usr/share/fonts/noto:ro
 
   # ----------------------------------------------------------------------------
-  # 3. 按需数据清洗与入库工具容器（GDAL / osmium / psql / jq）
+  # 3. FastAPI 空间查询后端（仅暴露在 Docker 内网，后续统一由 Nginx 反代）
+  # ----------------------------------------------------------------------------
+  api:
+    build:
+      context: ./backend                  # 基于 ./backend/Dockerfile 构建后端镜像
+      dockerfile: Dockerfile
+    container_name: gis-api
+    restart: unless-stopped
+    depends_on:
+      postgis:
+        condition: service_healthy        # 等待 PostGIS 健康后再启动，防止连库失败崩溃
+    environment:
+      # 容器内网用服务名 postgis 连库（不能写 127.0.0.1），凭据来自同目录 .env
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgis:5432/${POSTGRES_DB}
+    healthcheck:
+      # 用 Python 标准库探测自身健康接口，无需在 slim 镜像里额外安装 curl
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  # ----------------------------------------------------------------------------
+  # 4. 按需数据清洗与入库工具容器（GDAL / osmium / psql / jq）
   # ----------------------------------------------------------------------------
   tools:
     build:
