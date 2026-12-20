@@ -70,7 +70,26 @@ services:
       retries: 3
 
   # ----------------------------------------------------------------------------
-  # 4. 按需数据清洗与入库工具容器（GDAL / osmium / psql / jq）
+  # 4. Nginx 统一入口与反向代理（对外暴露 8081，统一收口静态页、API 与 GeoServer）
+  # ----------------------------------------------------------------------------
+  nginx:
+    image: nginx:1.27-alpine              # 显式锁定轻量官方镜像（支持 amd64/arm64）
+    container_name: gis-nginx
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy        # 等 FastAPI 健康后再启动 Nginx，防止启动报找不到 upstream
+      geoserver:
+        condition: service_started
+    ports:
+      - "8081:80"                         # 宿主机 8081 -> 容器 80，避开 CasaOS 占用的 80 端口
+    volumes:
+      # 只读挂载（:ro）反代配置与静态页，覆盖镜像默认欢迎页，保护宿主机文件不被容器改写
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx/html:/usr/share/nginx/html:ro
+
+  # ----------------------------------------------------------------------------
+  # 5. 按需数据清洗与入库工具容器（GDAL / osmium / psql / jq）
   # ----------------------------------------------------------------------------
   tools:
     build:

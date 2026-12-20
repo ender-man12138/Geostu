@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Geostu · 阶段 1.2 Nginx 入口验收</title>
+  <style>
+    body { font-family: "Microsoft YaHei", sans-serif; max-width: 760px; margin: 40px auto; padding: 0 20px; line-height: 1.7; }
+    a { color: #0284c7; }
+    button { padding: 8px 16px; cursor: pointer; background: #0284c7; color: #fff; border: none; border-radius: 6px; }
+    pre { background: #0f172a; color: #e2e8f0; padding: 14px; border-radius: 8px; overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <h1>Geostu 统一入口（:8081）运行正常</h1>
+  <ul>
+    <li><a href="/api/health" target="_blank">测试 FastAPI 健康检查（/api/health）</a></li>
+    <li><a href="/api/cities" target="_blank">测试 FastAPI 城市 GeoJSON（/api/cities）</a></li>
+    <li><a href="/geoserver/" target="_blank">测试 GeoServer 反代入口（/geoserver/）</a></li>
+  </ul>
+
+  <h3>同源 AJAX 请求验证（无 CORS 跨域）</h3>
+  <button id="btn">通过相对路径 fetch('/api/cities') 获取数据</button>
+  <pre id="out">点击上方按钮测试...</pre>
+
+  <script>
+    document.getElementById("btn").addEventListener("click", async () => {
+      const out = document.getElementById("out");
+      out.textContent = "请求中...";
+      try {
+        const res = await fetch("/api/cities");
+        const data = await res.json();
+        out.textContent = JSON.stringify(data, null, 2);
+      } catch (err) {
+        out.textContent = "请求失败：" + err;
+      }
+    });
+  </script>
+</body>
+</html>
